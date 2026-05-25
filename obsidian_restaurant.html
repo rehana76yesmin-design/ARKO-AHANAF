@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OBSIDIAN — Fine Dining</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400;1,600&family=Cormorant+SC:wght@300;400;500&family=Montserrat:wght@200;300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --gold: #C9A84C;
+    --gold-light: #E8C97A;
+    --gold-dark: #8B6914;
+    --black: #050505;
+    --charcoal: #0D0D0D;
+    --charcoal2: #141414;
+    --cream: #F5F0E8;
+    --muted: #9A8F7A;
+    --crimson: #6B1A1A;
+  }
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--black);
+    color: var(--cream);
+    font-family: 'Montserrat', sans-serif;
+    font-weight: 300;
+    overflow-x: hidden;
+    cursor: none;
+  }
+  ::-webkit-scrollbar { width: 2px; }
+  ::-webkit-scrollbar-track { background: var(--black); }
+  ::-webkit-scrollbar-thumb { background: var(--gold); }
+
+  /* CURSOR */
+  #cursor-dot {
+    position: fixed; width: 10px; height: 10px;
+    background: var(--gold); border-radius: 50%;
+    pointer-events: none; z-index: 99999;
+    transform: translate(-50%, -50%);
+    transition: width 0.2s, height 0.2s, background 0.2s;
+  }
+  #cursor-ring {
+    position: fixed; width: 36px; height: 36px;
+    border: 1px solid var(--gold); border-radius: 50%;
+    pointer-events: none; z-index: 99998;
+    transform: translate(-50%, -50%);
+    transition: width 0.35s ease, height 0.35s ease, border-color 0.3s;
+  }
+  body:has(a:hover) #cursor-ring, body:has(button:hover) #cursor-ring { width: 56px; height: 56px; }
+
+  /* PRELOADER */
+  #preloader {
+    position: fixed; inset: 0; background: #000;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 9999; transition: opacity 1s ease 0.3s, visibility 1s ease 0.3s;
+  }
+  #preloader.done { opacity: 0; visibility: hidden; }
+  .pre-line {
+    width: 0; height: 1px; background: var(--gold);
+    animation: lineExpand 1.2s cubic-bezier(0.25,0.46,0.45,0.94) 0.3s forwards;
+    margin-bottom: 40px;
+  }
+  @keyframes lineExpand { to { width: 200px; } }
+  .pre-letters { display: flex; gap: 14px; }
+  .pre-letter {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 28px; font-weight: 300; letter-spacing: 0.3em;
+    color: var(--gold); opacity: 0; transform: translateY(20px);
+    animation: letterUp 0.6s cubic-bezier(0.25,0.46,0.45,0.94) forwards;
+  }
+  @keyframes letterUp { to { opacity: 1; transform: translateY(0); } }
+  .pre-sub {
+    font-family: 'Montserrat', sans-serif; font-size: 9px;
+    letter-spacing: 0.5em; color: var(--muted); text-transform: uppercase;
+    margin-top: 24px; opacity: 0;
+    animation: fadeIn 1s ease 1.8s forwards;
+  }
+  @keyframes fadeIn { to { opacity: 1; } }
+
+  /* NAV */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+    padding: 28px 60px; display: flex; align-items: center; justify-content: space-between;
+    transition: background 0.5s, padding 0.4s;
+  }
+  nav.scrolled { background: rgba(5,5,5,0.96); padding: 18px 60px; backdrop-filter: blur(12px); }
+  .nav-logo {
+    font-family: 'Cormorant SC', serif; font-size: 22px; font-weight: 400;
+    letter-spacing: 0.4em; color: var(--gold); text-decoration: none;
+  }
+  .nav-links { display: flex; gap: 48px; list-style: none; }
+  .nav-links a {
+    font-size: 9px; letter-spacing: 0.35em; text-transform: uppercase;
+    color: var(--cream); text-decoration: none; font-weight: 400;
+    position: relative; transition: color 0.3s;
+  }
+  .nav-links a::after {
+    content: ''; position: absolute; bottom: -4px; left: 0; width: 0; height: 1px;
+    background: var(--gold); transition: width 0.4s cubic-bezier(0.25,0.46,0.45,0.94);
+  }
+  .nav-links a:hover { color: var(--gold); }
+  .nav-links a:hover::after { width: 100%; }
+  .nav-reserve {
+    font-size: 9px; letter-spacing: 0.25em; text-transform: uppercase;
+    color: var(--gold); border: 1px solid var(--gold); padding: 10px 24px;
+    text-decoration: none; transition: background 0.3s, color 0.3s;
+  }
+  .nav-reserve:hover { background: var(--gold); color: #000; }
+  .hamburger { display: none; flex-direction: column; gap: 5px; cursor: pointer; }
+  .hamburger span { width: 24px; height: 1px; background: var(--gold); display: block; transition: 0.3s; }
+
+  /* HERO */
+  #hero {
+    position: relative; width: 100%; height: 100vh;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  #three-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+  }
+  .hero-overlay {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at center, rgba(5,5,5,0.3) 0%, rgba(5,5,5,0.7) 100%);
+  }
+  .hero-content {
+    position: relative; z-index: 10; text-align: center; padding: 0 20px;
+  }
+  .hero-eyebrow {
+    font-size: 9px; letter-spacing: 0.5em; text-transform: uppercase;
+    color: var(--gold); margin-bottom: 32px; opacity: 0;
+    animation: fadeSlideUp 1s ease 2.5s forwards;
+  }
+  .hero-title {
+    font-family: 'Cormorant Garamond', serif; font-size: clamp(48px, 8vw, 110px);
+    font-weight: 300; line-height: 1.0; letter-spacing: 0.05em;
+    color: var(--cream); opacity: 0;
+    animation: fadeSlideUp 1.2s ease 2.8s forwards;
+  }
+  .hero-title em { font-style: italic; color: var(--gold-light); }
+  .hero-divider {
+    width: 60px; height: 1px; background: var(--gold);
+    margin: 36px auto; opacity: 0;
+    animation: fadeIn 1s ease 3.2s forwards;
+  }
+  .hero-sub {
+    font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 56px; opacity: 0;
+    animation: fadeSlideUp 1s ease 3.4s forwards;
+  }
+  .btn-gold {
+    display: inline-block; font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase;
+    color: var(--black); background: var(--gold); padding: 18px 48px; text-decoration: none;
+    position: relative; overflow: hidden; opacity: 0;
+    animation: fadeIn 1s ease 3.7s forwards; cursor: none;
+    transition: transform 0.3s;
+  }
+  .btn-gold::before {
+    content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+    transition: left 0.6s;
+  }
+  .btn-gold:hover::before { left: 100%; }
+  .btn-gold:hover { transform: scale(1.03); }
+  @keyframes fadeSlideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+  .scroll-hint {
+    position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 10;
+    opacity: 0; animation: fadeIn 1s ease 4.2s forwards;
+  }
+  .scroll-hint span { font-size: 8px; letter-spacing: 0.4em; color: var(--muted); text-transform: uppercase; }
+  .scroll-line { width: 1px; height: 50px; background: linear-gradient(to bottom, var(--gold), transparent); animation: scrollPulse 2s ease infinite; }
+  @keyframes scrollPulse { 0%,100%{ opacity:0.3; } 50%{ opacity:1; } }
+
+  /* REVEAL */
+  .reveal { opacity: 0; transform: translateY(40px); transition: opacity 0.9s cubic-bezier(0.25,0.46,0.45,0.94), transform 0.9s cubic-bezier(0.25,0.46,0.45,0.94); }
+  .reveal.visible { opacity: 1; transform: translateY(0); }
+  .reveal-delay-1 { transition-delay: 0.15s; }
+  .reveal-delay-2 { transition-delay: 0.3s; }
+  .reveal-delay-3 { transition-delay: 0.45s; }
+
+  /* SECTION COMMON */
+  section { padding: 120px 60px; }
+  .section-eyebrow {
+    font-size: 9px; letter-spacing: 0.5em; text-transform: uppercase;
+    color: var(--gold); margin-bottom: 20px;
+  }
+  .section-title {
+    font-family: 'Cormorant Garamond', serif; font-size: clamp(36px, 5vw, 72px);
+    font-weight: 300; line-height: 1.1; color: var(--cream);
+  }
+  .gold-rule { width: 60px; height: 1px; background: var(--gold); margin: 32px 0; }
+
+  /* ABOUT */
+  #about { background: var(--charcoal); }
+  .about-inner { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 100px; align-items: center; }
+  .about-quote {
+    font-family: 'Cormorant Garamond', serif; font-size: clamp(28px, 3.5vw, 52px);
+    font-style: italic; font-weight: 300; line-height: 1.3; color: var(--cream);
+    position: relative;
+  }
+  .about-quote::before {
+    content: '\201C'; font-size: 120px; color: var(--gold); opacity: 0.25;
+    position: absolute; top: -30px; left: -20px; font-family: 'Cormorant Garamond', serif;
+    line-height: 1;
+  }
+  .about-text { font-size: 13px; line-height: 2; color: var(--muted); margin-top: 24px; }
+  .stats { display: flex; gap: 48px; margin-top: 56px; padding-top: 40px; border-top: 1px solid rgba(201,168,76,0.2); }
+  .stat-num {
+    font-family: 'Cormorant Garamond', serif; font-size: 48px;
+    font-weight: 300; color: var(--gold); line-height: 1;
+    display: block;
+  }
+  .stat-label { font-size: 9px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); margin-top: 6px; display: block; }
+  .plate-visual {
+    width: 340px; height: 340px; position: relative; margin: 0 auto;
+  }
+  .plate-circle {
+    position: absolute; border-radius: 50%;
+    border: 1px solid rgba(201,168,76,0.3);
+    animation: rotateSlow linear infinite;
+  }
+  .plate-circle:nth-child(1) { inset: 0; animation-duration: 20s; }
+  .plate-circle:nth-child(2) { inset: 20px; animation-duration: 15s; animation-direction: reverse; border-color: rgba(201,168,76,0.2); }
+  .plate-circle:nth-child(3) { inset: 50px; animation-duration: 12s; border-color: rgba(201,168,76,0.4); }
+  .plate-inner {
+    position: absolute; inset: 80px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(201,168,76,0.15) 0%, transparent 70%);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .plate-symbol {
+    font-family: 'Cormorant Garamond', serif; font-size: 64px;
+    color: var(--gold); opacity: 0.7;
+  }
+  .plate-dot {
+    position: absolute; width: 6px; height: 6px; background: var(--gold); border-radius: 50%;
+    top: 50%; left: 50%; transform-origin: 0 -130px; animation: orbitDot 8s linear infinite;
+  }
+  @keyframes rotateSlow { to { transform: rotate(360deg); } }
+  @keyframes orbitDot { to { transform: rotate(360deg) translateX(-3px); } }
+
+  /* MENU */
+  #menu { background: var(--black); }
+  .menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; max-width: 1200px; margin: 60px auto 0; }
+  .menu-card { perspective: 1000px; height: 340px; cursor: none; }
+  .menu-card-inner {
+    width: 100%; height: 100%; position: relative;
+    transform-style: preserve-3d; transition: transform 0.8s cubic-bezier(0.25,0.46,0.45,0.94);
+  }
+  .menu-card:hover .menu-card-inner { transform: rotateY(180deg); }
+  .menu-front, .menu-back {
+    position: absolute; inset: 0; backface-visibility: hidden;
+    border: 1px solid rgba(201,168,76,0.2); padding: 40px 32px;
+    display: flex; flex-direction: column; justify-content: flex-end;
+  }
+  .menu-back { transform: rotateY(180deg); background: var(--charcoal2); justify-content: center; gap: 16px; }
+  .menu-front { background: var(--charcoal); position: relative; overflow: hidden; }
+  .menu-front::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, transparent 60%, rgba(201,168,76,0.08));
+    transition: opacity 0.4s;
+  }
+  .menu-shimmer {
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, transparent 40%, rgba(201,168,76,0.06) 50%, transparent 60%);
+    background-size: 200% 200%; animation: shimmer 3s ease infinite;
+  }
+  @keyframes shimmer { 0%{background-position:0% 0%} 100%{background-position:200% 200%} }
+  .menu-cat {
+    font-size: 8px; letter-spacing: 0.5em; text-transform: uppercase; color: var(--gold);
+    margin-bottom: 12px;
+  }
+  .menu-dish {
+    font-family: 'Cormorant Garamond', serif; font-size: 26px;
+    font-weight: 300; color: var(--cream); line-height: 1.2;
+  }
+  .menu-icon { font-size: 36px; position: absolute; top: 32px; right: 32px; opacity: 0.3; }
+  .menu-ingredients { font-size: 11px; color: var(--muted); line-height: 1.9; }
+  .menu-price {
+    font-family: 'Cormorant Garamond', serif; font-size: 32px;
+    font-weight: 300; color: var(--gold);
+  }
+  .btn-add {
+    display: inline-block; font-size: 8px; letter-spacing: 0.3em; text-transform: uppercase;
+    color: var(--gold); border: 1px solid rgba(201,168,76,0.4); padding: 10px 20px;
+    background: transparent; cursor: none; transition: all 0.3s; width: fit-content;
+  }
+  .btn-add:hover { background: var(--gold); color: #000; }
+
+  /* CHEF SECTION */
+  #chef { background: var(--charcoal); overflow: hidden; padding: 120px 0; }
+  .chef-header { padding: 0 60px 60px; }
+  .chef-scroll-wrap { position: relative; }
+  .chef-panels {
+    display: flex; width: 400%; transition: transform 0.8s cubic-bezier(0.25,0.46,0.45,0.94);
+  }
+  .chef-panel {
+    width: 25%; min-height: 500px; padding: 80px;
+    display: flex; flex-direction: column; justify-content: center;
+    position: relative; overflow: hidden;
+  }
+  .chef-panel:nth-child(odd) { background: var(--charcoal2); }
+  .chef-panel:nth-child(even) { background: var(--black); }
+  .chef-panel-num {
+    font-family: 'Cormorant Garamond', serif; font-size: 120px; font-weight: 300;
+    color: rgba(201,168,76,0.07); position: absolute; top: 20px; right: 40px;
+    line-height: 1; pointer-events: none;
+  }
+  .chef-panel-tag { font-size: 8px; letter-spacing: 0.5em; color: var(--gold); text-transform: uppercase; margin-bottom: 20px; }
+  .chef-panel-title {
+    font-family: 'Cormorant Garamond', serif; font-size: 48px;
+    font-weight: 300; color: var(--cream); line-height: 1.2; margin-bottom: 24px;
+  }
+  .chef-panel-text { font-size: 12px; color: var(--muted); line-height: 2; max-width: 480px; }
+  .chef-nav { padding: 40px 60px; display: flex; align-items: center; gap: 24px; }
+  .chef-nav-btn {
+    width: 48px; height: 48px; border: 1px solid rgba(201,168,76,0.4);
+    background: none; color: var(--gold); font-size: 18px; cursor: none;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.3s;
+  }
+  .chef-nav-btn:hover { background: var(--gold); color: #000; }
+  .chef-dots { display: flex; gap: 10px; }
+  .chef-dot { width: 4px; height: 4px; border-radius: 50%; background: rgba(201,168,76,0.3); transition: all 0.3s; }
+  .chef-dot.active { width: 20px; border-radius: 2px; background: var(--gold); }
+
+  /* CAROUSEL */
+  #gallery { background: var(--black); padding: 120px 60px; }
+  .carousel-3d {
+    perspective: 1000px; height: 380px; position: relative;
+    max-width: 900px; margin: 60px auto 0;
+  }
+  .carousel-scene { width: 100%; height: 100%; transform-style: preserve-3d; position: relative; transition: transform 0.8s cubic-bezier(0.25,0.46,0.45,0.94); }
+  .c-card {
+    position: absolute; width: 260px; height: 340px;
+    top: 50%; left: 50%;
+    transform-style: preserve-3d;
+    border: 1px solid rgba(201,168,76,0.2);
+    display: flex; flex-direction: column; justify-content: flex-end;
+    padding: 28px; transition: box-shadow 0.4s;
+    cursor: none; overflow: hidden;
+  }
+  .c-card-bg {
+    position: absolute; inset: 0; opacity: 0.6;
+  }
+  .c-card-label { font-size: 8px; letter-spacing: 0.4em; text-transform: uppercase; color: var(--gold); margin-bottom: 8px; position: relative; z-index:2; }
+  .c-card-name { font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 300; color: var(--cream); position: relative; z-index:2; }
+  .carousel-controls { display: flex; justify-content: center; gap: 20px; margin-top: 40px; }
+  .carousel-btn {
+    width: 48px; height: 48px; border: 1px solid rgba(201,168,76,0.4);
+    background: none; color: var(--gold); font-size: 16px; cursor: none;
+    display: flex; align-items: center; justify-content: center; transition: all 0.3s;
+  }
+  .carousel-btn:hover { background: var(--gold); color: #000; }
+
+  /* TESTIMONIALS */
+  #testimonials { background: var(--charcoal); padding: 120px 60px; }
+  .testi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; max-width: 1200px; margin: 60px auto 0; }
+  .testi-card {
+    border: 1px solid rgba(201,168,76,0.15); padding: 48px 36px;
+    background: var(--black); transition: transform 0.5s, box-shadow 0.5s;
+  }
+  .testi-card:hover { transform: translateY(-8px); box-shadow: 0 30px 60px rgba(0,0,0,0.5); }
+  .stars { color: var(--gold); font-size: 12px; letter-spacing: 4px; margin-bottom: 24px; }
+  .testi-text {
+    font-family: 'Cormorant Garamond', serif; font-size: 18px; font-style: italic;
+    font-weight: 300; color: var(--cream); line-height: 1.7; margin-bottom: 28px;
+  }
+  .testi-rule { width: 30px; height: 1px; background: var(--gold); margin-bottom: 16px; }
+  .testi-name { font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); }
+
+  /* WINE */
+  #wine { background: var(--black); padding: 120px 60px; }
+  .wine-inner { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center; }
+  .wine-bottle { width: 100px; height: 280px; position: relative; margin: 0 auto; }
+  .bottle-svg { width: 100%; height: 100%; }
+  .bottle-fill { transition: clip-path 1.5s cubic-bezier(0.25,0.46,0.45,0.94); }
+  .wine-list { margin-top: 48px; display: flex; flex-direction: column; gap: 24px; }
+  .wine-item { padding: 24px; border: 1px solid rgba(201,168,76,0.15); transition: border-color 0.3s; }
+  .wine-item:hover { border-color: rgba(201,168,76,0.5); }
+  .wine-name { font-family: 'Cormorant Garamond', serif; font-size: 20px; font-weight: 300; color: var(--cream); }
+  .wine-meta { font-size: 9px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold); margin: 6px 0; }
+  .wine-note { font-size: 11px; color: var(--muted); line-height: 1.8; }
+
+  /* RESERVATION */
+  #reservation { background: var(--charcoal); padding: 120px 60px; }
+  .reservation-inner { max-width: 700px; margin: 0 auto; }
+  .form-group { position: relative; margin-bottom: 40px; }
+  .form-group label {
+    display: block; font-size: 8px; letter-spacing: 0.4em; text-transform: uppercase;
+    color: var(--gold); margin-bottom: 8px;
+  }
+  .form-group input, .form-group select, .form-group textarea {
+    width: 100%; background: none; border: none; border-bottom: 1px solid rgba(201,168,76,0.3);
+    color: var(--cream); font-family: 'Montserrat', sans-serif; font-size: 14px;
+    font-weight: 300; padding: 12px 0; outline: none; transition: border-color 0.4s;
+    appearance: none; -webkit-appearance: none;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--gold); }
+  .form-group input::placeholder, .form-group textarea::placeholder { color: rgba(154,143,122,0.5); }
+  .form-group select option { background: var(--charcoal); color: var(--cream); }
+  .form-group textarea { resize: none; height: 80px; }
+  .form-line {
+    position: absolute; bottom: 0; left: 0; width: 0; height: 1px;
+    background: var(--gold); transition: width 0.5s cubic-bezier(0.25,0.46,0.45,0.94);
+  }
+  .form-group:focus-within .form-line { width: 100%; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  .btn-submit {
+    width: 100%; padding: 20px; background: var(--gold); border: none;
+    font-family: 'Montserrat', sans-serif; font-size: 10px; letter-spacing: 0.4em;
+    text-transform: uppercase; color: #000; font-weight: 500; cursor: none;
+    margin-top: 20px; position: relative; overflow: hidden; transition: transform 0.3s;
+  }
+  .btn-submit:hover { transform: scaleX(1.01); }
+  .btn-submit::before {
+    content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
+    transition: left 0.5s;
+  }
+  .btn-submit:hover::before { left: 100%; }
+
+  /* CONFIRMATION */
+  #confirm-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.92);
+    display: flex; align-items: center; justify-content: center; z-index: 8000;
+    opacity: 0; pointer-events: none; transition: opacity 0.5s;
+  }
+  #confirm-overlay.show { opacity: 1; pointer-events: all; }
+  .confirm-box {
+    border: 1px solid rgba(201,168,76,0.4); padding: 80px 60px; text-align: center;
+    max-width: 480px; width: 90%;
+  }
+  .confirm-check { font-size: 48px; color: var(--gold); margin-bottom: 24px; animation: pulse 2s ease infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.1)} }
+  .confirm-title { font-family: 'Cormorant Garamond', serif; font-size: 36px; font-weight: 300; color: var(--cream); margin-bottom: 16px; }
+  .confirm-text { font-size: 12px; color: var(--muted); line-height: 1.8; margin-bottom: 32px; }
+  .confirm-close { font-size: 9px; letter-spacing: 0.4em; text-transform: uppercase; color: var(--gold); background: none; border: none; cursor: none; }
+
+  /* FOOTER */
+  footer { background: var(--black); padding: 80px 60px 40px; text-align: center; border-top: 1px solid rgba(201,168,76,0.15); }
+  .footer-logo { font-family: 'Cormorant SC', serif; font-size: 42px; font-weight: 300; letter-spacing: 0.5em; color: var(--gold); margin-bottom: 40px; }
+  .footer-info { display: flex; justify-content: center; gap: 80px; margin-bottom: 48px; flex-wrap: wrap; }
+  .footer-col p { font-size: 11px; line-height: 2; color: var(--muted); }
+  .footer-col strong { font-size: 9px; letter-spacing: 0.4em; text-transform: uppercase; color: var(--gold); font-weight: 400; display: block; margin-bottom: 10px; }
+  .footer-social { display: flex; justify-content: center; gap: 32px; margin-bottom: 48px; }
+  .footer-social a { font-size: 9px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); text-decoration: none; transition: color 0.3s; }
+  .footer-social a:hover { color: var(--gold); }
+  .footer-copy { font-size: 9px; color: rgba(154,143,122,0.4); letter-spacing: 0.2em; }
+
+  /* MOBILE */
+  @media (max-width: 900px) {
+    nav { padding: 20px 24px; }
+    nav.scrolled { padding: 14px 24px; }
+    .nav-links, .nav-reserve { display: none; }
+    .hamburger { display: flex; }
+    section { padding: 80px 24px; }
+    .about-inner { grid-template-columns: 1fr; gap: 60px; }
+    .menu-grid { grid-template-columns: 1fr; }
+    .testi-grid { grid-template-columns: 1fr; }
+    .wine-inner { grid-template-columns: 1fr; }
+    .form-row { grid-template-columns: 1fr; gap: 0; }
+    .chef-panel { padding: 40px 24px; }
+    .footer-info { gap: 40px; }
+    .stats { flex-wrap: wrap; gap: 24px; }
+  }
+
+  /* Mobile overlay nav */
+  #mobile-nav {
+    position: fixed; inset: 0; background: #000; z-index: 2000;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 36px; opacity: 0; pointer-events: none; transition: opacity 0.4s;
+  }
+  #mobile-nav.open { opacity: 1; pointer-events: all; }
+  #mobile-nav a { font-family: 'Cormorant Garamond', serif; font-size: 36px; font-weight: 300; color: var(--cream); text-decoration: none; letter-spacing: 0.1em; }
+  #mobile-nav a:hover { color: var(--gold); }
+  #close-mobile { position: absolute; top: 28px; right: 24px; background: none; border: none; color: var(--gold); font-size: 28px; cursor: none; }
+</style>
+</head>
+<body>
+
+<!-- Cursor -->
+<div id="cursor-dot"></div>
+<div id="cursor-ring"></div>
+
+<!-- Preloader -->
+<div id="preloader">
+  <div class="pre-line"></div>
+  <div class="pre-letters">
+    <span class="pre-letter" style="animation-delay:0.5s">O</span>
+    <span class="pre-letter" style="animation-delay:0.65s">B</span>
+    <span class="pre-letter" style="animation-delay:0.8s">S</span>
+    <span class="pre-letter" style="animation-delay:0.95s">I</span>
+    <span class="pre-letter" style="animation-delay:1.1s">D</span>
+    <span class="pre-letter" style="animation-delay:1.25s">I</span>
+    <span class="pre-letter" style="animation-delay:1.4s">A</span>
+    <span class="pre-letter" style="animation-delay:1.55s">N</span>
+  </div>
+  <p class="pre-sub">Est. 2003 · Paris · Michelin ★★★</p>
+</div>
+
+<!-- Mobile Nav -->
+<div id="mobile-nav">
+  <button id="close-mobile">✕</button>
+  <a href="#about">Philosophy</a>
+  <a href="#menu">Menu</a>
+  <a href="#chef">Chef</a>
+  <a href="#gallery">Atmosphere</a>
+  <a href="#wine">Wine</a>
+  <a href="#reservation">Reserve</a>
+</div>
+
+<!-- Confirmation -->
+<div id="confirm-overlay">
+  <div class="confirm-box">
+    <div class="confirm-check">✦</div>
+    <h2 class="confirm-title">Your Evening Awaits</h2>
+    <p class="confirm-text">We have received your reservation request. Our maitre d' will contact you within 24 hours to confirm your table at OBSIDIAN.</p>
+    <button class="confirm-close" onclick="document.getElementById('confirm-overlay').classList.remove('show')">Close ✕</button>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav id="navbar">
+  <a href="#" class="nav-logo">OBSIDIAN</a>
+  <ul class="nav-links">
+    <li><a href="#about">Philosophy</a></li>
+    <li><a href="#menu">Menu</a></li>
+    <li><a href="#chef">Chef</a></li>
+    <li><a href="#gallery">Atmosphere</a></li>
+    <li><a href="#wine">Wine</a></li>
+  </ul>
+  <a href="#reservation" class="nav-reserve">Reserve</a>
+  <div class="hamburger" id="hamburger">
+    <span></span><span></span><span></span>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <canvas id="three-canvas"></canvas>
+  <div class="hero-overlay"></div>
+  <div class="hero-content">
+    <p class="hero-eyebrow">Paris · Michelin ★★★ · Est. 2003</p>
+    <h1 class="hero-title">Where Cuisine<br><em>Becomes Art</em></h1>
+    <div class="hero-divider"></div>
+    <p class="hero-sub">A Tasting Journey Through Extraordinary Flavour</p>
+    <a href="#reservation" class="btn-gold">Reserve Your Table</a>
+  </div>
+  <div class="scroll-hint">
+    <span>Scroll</span>
+    <div class="scroll-line"></div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about">
+  <div class="about-inner">
+    <div>
+      <p class="section-eyebrow reveal">Our Philosophy</p>
+      <blockquote class="about-quote reveal reveal-delay-1">
+        We do not simply cook.<br>We compose.
+      </blockquote>
+      <div class="gold-rule reveal reveal-delay-2"></div>
+      <p class="about-text reveal reveal-delay-2">
+        At OBSIDIAN, every dish is a meditation. Born from the finest ingredients sourced at the peak of their season, each composition balances memory with invention. Our kitchen is a laboratory of emotion — where technique serves as the silent language between chef and guest.
+      </p>
+      <p class="about-text reveal reveal-delay-3" style="margin-top:16px;">
+        Beneath the vaulted ceilings of our historic Parisian townhouse, time slows. The ritual of dining becomes a conversation between the earth, the sea, and the hand that shapes them.
+      </p>
+      <div class="stats reveal reveal-delay-3">
+        <div>
+          <span class="stat-num" data-target="21">0</span>
+          <span class="stat-label">Years of Excellence</span>
+        </div>
+        <div>
+          <span class="stat-num" data-target="3">0</span>
+          <span class="stat-label">Michelin Stars</span>
+        </div>
+        <div>
+          <span class="stat-num" data-target="47">0</span>
+          <span class="stat-label">Signature Dishes</span>
+        </div>
+      </div>
+    </div>
+    <div class="reveal reveal-delay-2">
+      <div class="plate-visual">
+        <div class="plate-circle"></div>
+        <div class="plate-circle"></div>
+        <div class="plate-circle"></div>
+        <div class="plate-inner">
+          <span class="plate-symbol">✦</span>
+        </div>
+        <div class="plate-dot"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MENU -->
+<section id="menu">
+  <div style="text-align:center; max-width:700px; margin:0 auto;">
+    <p class="section-eyebrow reveal">Seasonal Compositions</p>
+    <h2 class="section-title reveal reveal-delay-1">The Menu</h2>
+    <p class="about-text reveal reveal-delay-2" style="margin-top:16px;">Each dish is composed daily, guided by what the land and sea offer in their finest hour.</p>
+  </div>
+  <div class="menu-grid">
+    <div class="menu-card reveal">
+      <div class="menu-card-inner">
+        <div class="menu-front">
+          <div class="menu-shimmer"></div>
+          <span class="menu-icon">○</span>
+          <p class="menu-cat">Opening</p>
+          <p class="menu-dish">Amuse-Bouche</p>
+        </div>
+        <div class="menu-back">
+          <p class="menu-cat">Chef's Selection</p>
+          <p class="menu-dish">Amuse-Bouche</p>
+          <p class="menu-ingredients">A daily gift from the kitchen. Truffle foam · Gold leaf · Seasonal essence</p>
+          <p class="menu-price">Complimentary</p>
+          <button class="btn-add">Add to Journey</button>
+        </div>
+      </div>
+    </div>
+    <div class="menu-card reveal reveal-delay-1">
+      <div class="menu-card-inner">
+        <div class="menu-front">
+          <div class="menu-shimmer"></div>
+          <span class="menu-icon">◈</span>
+          <p class="menu-cat">First Course</p>
+          <p class="menu-dish">Tartare du Boeuf</p>
+        </div>
+        <div class="menu-back">
+          <p class="menu-cat">First Course</p>
+          <p class="menu-dish">Tartare du Boeuf</p>
+          <p class="menu-ingredients">Wagyu hand-cut · Oscietra caviar · Cured egg yolk · Sourdough crisp · Micro herbs</p>
+          <p class="menu-price">€ 68</p>
+          <button class="btn-add">Add to Journey</button>
+        </div>
+      </div>
+    </div>
+    <div class="menu-card reveal reveal-delay-2">
+      <div class="menu-card-inner">
+        <div class="menu-front">
+          <div class="menu-shimmer"></div>
+          <span class="menu-icon">〜</span>
+          <p class="menu-cat">Soup</p>
+          <p class="menu-dish">Lobster Bisque</p>
+        </div>
+        <div class="menu-back">
+          <p class="menu-cat">Soup Course</p>
+          <p class="menu-dish">Lobster Bisque</p>
+          <p class="menu-ingredients">Brittany lobster · Aged Cognac · Saffron · Crème fraîche · Tarragon oil</p>
+          <p class="menu-price">€ 54</p>
+          <button class="btn-add">Add to Journey</button>
+        </div>
+      </div>
+    </div>
+    <div class="menu-card reveal">
+      <div class="menu-card-inner">
+        <div class="menu-front">
+          <div class="menu-shimmer"></div>
+          <span class="menu-icon">◆</span>
+          <p class="menu-cat">Main Course</p>
+          <p class="menu-dish">Wagyu A5</p>
+        </div>
+        <div class="menu-back">
+          <p class="menu-cat">Main Course</p>
+          <p class="menu-dish">Wagyu A5</p>
+          <p class="menu-ingredients">Japanese A5 Wagyu · Black truffle jus · Pomme purée Robuchon · Bone marrow · Microgreens</p>
+          <p class="menu-price">€ 185</p>
+          <button class="btn-add">Add to Journey</button>
+        </div>
+      </div>
+    </div>
+    <div class="menu-card reveal reveal-delay-1">
+      <div class="menu-card-inner">
+        <div class="menu-front">
+          <div class="menu-shimmer"></div>
+          <span class="menu-icon">◉</span>
+          <p class="menu-cat">Pasta</p>
+          <p class="menu-dish">Truffle Risotto</p>
+        </div>
+        <div class="menu-back">
+          <p class="menu-cat">Pasta Course</p>
+          <p class="menu-dish">Truffle Risotto</p>
+          <p class="menu-ingredients">Carnaroli · Black Périgord truffle · Aged Parmigiano 36 months · White truffle oil · Chives</p>
+          <p class="menu-price">€ 95</p>
+          <button class="btn-add">Add to Journey</button>
+        </div>
+      </div>
+    </div>
+    <div class="menu-card reveal reveal-delay-2">
+      <div class="menu-card-inner">
+        <div class="menu-front">
+          <div class="menu-shimmer"></div>
+          <span class="menu-icon">✦</span>
+          <p class="menu-cat">Dessert</p>
+          <p class="menu-dish">Grand Dessert</p>
+        </div>
+        <div class="menu-back">
+          <p class="menu-cat">Finale</p>
+          <p class="menu-dish">Grand Dessert</p>
+          <p class="menu-ingredients">Valrhona chocolate · Raspberries en gelée · Vanilla Bourbon cream · Gold leaf · Mignardises</p>
+          <p class="menu-price">€ 52</p>
+          <button class="btn-add">Add to Journey</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CHEF PANELS -->
+<section id="chef">
+  <div class="chef-header">
+    <p class="section-eyebrow reveal">Behind the Pass</p>
+    <h2 class="section-title reveal reveal-delay-1">The Experience</h2>
+  </div>
+  <div class="chef-scroll-wrap">
+    <div class="chef-panels" id="chef-panels">
+      <div class="chef-panel">
+        <div class="chef-panel-num">01</div>
+        <p class="chef-panel-tag">The Architect</p>
+        <h3 class="chef-panel-title">Chef Éloise<br>Marchand</h3>
+        <p class="chef-panel-text">Trained under Ducasse in Monaco and Keller in Yountville, Chef Marchand returned to Paris to reimagine what French cuisine could become. Her philosophy: restraint is the highest form of generosity. Every element on the plate earns its place — or it does not appear.</p>
+      </div>
+      <div class="chef-panel">
+        <div class="chef-panel-num">02</div>
+        <p class="chef-panel-tag">The Kitchen</p>
+        <h3 class="chef-panel-title">Open to the<br>World</h3>
+        <p class="chef-panel-text">Our kitchen is theatre. Through a panel of aged glass, guests witness the silent choreography of twenty-two chefs moving with purpose and precision. No raised voices. Only focus, craft, and the quiet hiss of reduction. The kitchen is not hidden — it is the heart of the show.</p>
+      </div>
+      <div class="chef-panel">
+        <div class="chef-panel-num">03</div>
+        <p class="chef-panel-tag">The Ritual</p>
+        <h3 class="chef-panel-title">The Art of<br>The Table</h3>
+        <p class="chef-panel-text">Each table is set with Limoges porcelain, Christofle silver, and Riedel crystal selected for the evening's menu. The linen is pressed in-house. The candle is lit at precisely the moment you are seated. These are not affectations — they are signals that the evening belongs entirely to you.</p>
+      </div>
+      <div class="chef-panel">
+        <div class="chef-panel-num">04</div>
+        <p class="chef-panel-tag">The Journey</p>
+        <h3 class="chef-panel-title">A Tasting of<br>Twelve Acts</h3>
+        <p class="chef-panel-text">Our tasting menu unfolds across twelve courses over four hours. It is not a meal — it is a composition. Each course arrives as a chapter, building tension and releasing it. By the finale, you will have travelled from the Atlantic coast to the Burgundy hills and back, without leaving your chair.</p>
+      </div>
+    </div>
+  </div>
+  <div class="chef-nav">
+    <button class="chef-nav-btn" id="chef-prev">←</button>
+    <button class="chef-nav-btn" id="chef-next">→</button>
+    <div class="chef-dots" id="chef-dots">
+      <div class="chef-dot active"></div>
+      <div class="chef-dot"></div>
+      <div class="chef-dot"></div>
+      <div class="chef-dot"></div>
+    </div>
+  </div>
+</section>
+
+<!-- GALLERY CAROUSEL -->
+<section id="gallery">
+  <div style="text-align:center; max-width:700px; margin:0 auto;">
+    <p class="section-eyebrow reveal">The Setting</p>
+    <h2 class="section-title reveal reveal-delay-1">The Space</h2>
+  </div>
+  <div class="carousel-3d">
+    <div class="carousel-scene" id="carousel-scene">
+      <div class="c-card">
+        <div class="c-card-bg" style="background:linear-gradient(135deg,#1a0a0a,#3d1515)"></div>
+        <p class="c-card-label">Level One</p>
+        <p class="c-card-name">The Grand Dining Room</p>
+      </div>
+      <div class="c-card">
+        <div class="c-card-bg" style="background:linear-gradient(135deg,#0a0a1a,#151535)"></div>
+        <p class="c-card-label">Level Lower</p>
+        <p class="c-card-name">The Wine Cellar</p>
+      </div>
+      <div class="c-card">
+        <div class="c-card-bg" style="background:linear-gradient(135deg,#0d1a0a,#1a3515)"></div>
+        <p class="c-card-label">Exterior</p>
+        <p class="c-card-name">The Garden Terrace</p>
+      </div>
+      <div class="c-card">
+        <div class="c-card-bg" style="background:linear-gradient(135deg,#1a120a,#352510)"></div>
+        <p class="c-card-label">Exclusive</p>
+        <p class="c-card-name">Private Dining Room</p>
+      </div>
+      <div class="c-card">
+        <div class="c-card-bg" style="background:linear-gradient(135deg,#0a1218,#102030)"></div>
+        <p class="c-card-label">Evening</p>
+        <p class="c-card-name">The Cocktail Bar</p>
+      </div>
+    </div>
+  </div>
+  <div class="carousel-controls">
+    <button class="carousel-btn" id="car-prev">←</button>
+    <button class="carousel-btn" id="car-next">→</button>
+  </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section id="testimonials">
+  <div style="text-align:center; max-width:700px; margin:0 auto;">
+    <p class="section-eyebrow reveal">Voices</p>
+    <h2 class="section-title reveal reveal-delay-1">Our Guests Speak</h2>
+  </div>
+  <div class="testi-grid">
+    <div class="testi-card reveal">
+      <p class="stars">★★★★★</p>
+      <p class="testi-text">"OBSIDIAN did not serve us dinner. It gave us a memory we will carry for decades. The wagyu course alone was worth crossing a continent."</p>
+      <div class="testi-rule"></div>
+      <p class="testi-name">Countess A. von Hartenberg — Vienna</p>
+    </div>
+    <div class="testi-card reveal reveal-delay-1">
+      <p class="stars">★★★★★</p>
+      <p class="testi-text">"I have dined in forty-seven Michelin-starred restaurants across twelve countries. OBSIDIAN is in a category entirely its own. Timeless, precise, and deeply moving."</p>
+      <div class="testi-rule"></div>
+      <p class="testi-name">J. Beaumont-Leroy — Financial Times</p>
+    </div>
+    <div class="testi-card reveal reveal-delay-2">
+      <p class="stars">★★★★★</p>
+      <p class="testi-text">"Chef Marchand's truffle risotto is the finest single dish I have encountered in a decade of serious dining. I returned three times in one week."</p>
+      <div class="testi-rule"></div>
+      <p class="testi-name">Señora I. Castellanos — Madrid</p>
+    </div>
+  </div>
+</section>
+
+<!-- WINE -->
+<section id="wine">
+  <div class="wine-inner">
+    <div>
+      <p class="section-eyebrow reveal">The Cellar</p>
+      <h2 class="section-title reveal reveal-delay-1">Wine & Spirits</h2>
+      <div class="gold-rule reveal reveal-delay-2"></div>
+      <p class="about-text reveal reveal-delay-2">Our cellar holds over four thousand labels curated across four decades. Our sommelier will compose a pairing specific to your palate, the season, and the courses ahead.</p>
+      <div class="wine-list">
+        <div class="wine-item reveal reveal-delay-1">
+          <p class="wine-name">Pétrus 2015</p>
+          <p class="wine-meta">Pomerol · Bordeaux · France</p>
+          <p class="wine-note">Dark fruits, iron minerality, velvet tannins. The pinnacle of Merlot-dominant Bordeaux — extraordinary with the Wagyu A5.</p>
+        </div>
+        <div class="wine-item reveal reveal-delay-2">
+          <p class="wine-name">Montrachet Grand Cru 2018</p>
+          <p class="wine-meta">Burgundy · Côte de Beaune · France</p>
+          <p class="wine-note">Toasted hazelnut, white peach, limestone. The world's greatest white Burgundy — a natural partner to the lobster bisque.</p>
+        </div>
+        <div class="wine-item reveal reveal-delay-3">
+          <p class="wine-name">Dom Pérignon P2 2004</p>
+          <p class="wine-meta">Champagne · Épernay · France</p>
+          <p class="wine-note">Eighteen years on the lees. Smoked almond, iodine, crystallised citrus. The perfect opening chapter to your evening.</p>
+        </div>
+      </div>
+    </div>
+    <div class="reveal reveal-delay-2" style="display:flex; align-items:center; justify-content:center;">
+      <svg class="bottle-svg" id="bottle-svg" viewBox="0 0 100 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <clipPath id="bottle-clip">
+            <path d="M38 20 L38 10 L62 10 L62 20 C72 30 78 50 78 80 L78 240 C78 252 68 262 50 262 C32 262 22 252 22 240 L22 80 C22 50 28 30 38 20Z"/>
+          </clipPath>
+        </defs>
+        <path d="M38 20 L38 10 L62 10 L62 20 C72 30 78 50 78 80 L78 240 C78 252 68 262 50 262 C32 262 22 252 22 240 L22 80 C22 50 28 30 38 20Z" stroke="#C9A84C" stroke-width="1" fill="rgba(201,168,76,0.05)"/>
+        <rect id="bottle-fill-rect" x="22" y="262" width="56" height="0" fill="rgba(107,26,26,0.7)" clip-path="url(#bottle-clip)" style="transition: height 1.5s cubic-bezier(0.25,0.46,0.45,0.94), y 1.5s cubic-bezier(0.25,0.46,0.45,0.94)"/>
+        <line x1="40" y1="10" x2="40" y2="0" stroke="#C9A84C" stroke-width="2"/>
+        <line x1="60" y1="10" x2="60" y2="0" stroke="#C9A84C" stroke-width="2"/>
+        <rect x="36" y="0" width="28" height="12" fill="rgba(201,168,76,0.3)" rx="2"/>
+        <text x="50" y="160" text-anchor="middle" font-family="Cormorant Garamond, serif" font-size="7" fill="rgba(201,168,76,0.7)" letter-spacing="2">OBSIDIAN</text>
+        <text x="50" y="172" text-anchor="middle" font-family="Cormorant Garamond, serif" font-size="5" fill="rgba(201,168,76,0.5)">PARIS</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- RESERVATION -->
+<section id="reservation">
+  <div class="reservation-inner">
+    <p class="section-eyebrow reveal" style="text-align:center;">Secure Your Evening</p>
+    <h2 class="section-title reveal reveal-delay-1" style="text-align:center; margin-bottom:16px;">Reserve</h2>
+    <div class="gold-rule reveal reveal-delay-2" style="margin: 24px auto 56px;"></div>
+    <form id="res-form">
+      <div class="form-row">
+        <div class="form-group reveal">
+          <label>Full Name</label>
+          <input type="text" placeholder="Your name" required>
+          <div class="form-line"></div>
+        </div>
+        <div class="form-group reveal reveal-delay-1">
+          <label>Email Address</label>
+          <input type="email" placeholder="your@email.com" required>
+          <div class="form-line"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group reveal">
+          <label>Preferred Date</label>
+          <input type="date" required>
+          <div class="form-line"></div>
+        </div>
+        <div class="form-group reveal reveal-delay-1">
+          <label>Party Size</label>
+          <select required>
+            <option value="">Select guests</option>
+            <option>1 Guest</option>
+            <option>2 Guests</option>
+            <option>3 Guests</option>
+            <option>4 Guests</option>
+            <option>5 – 8 Guests</option>
+            <option>Private Dining (9+)</option>
+          </select>
+          <div class="form-line"></div>
+        </div>
+      </div>
+      <div class="form-group reveal">
+        <label>Special Occasion</label>
+        <select>
+          <option value="">Select if applicable</option>
+          <option>Birthday Celebration</option>
+          <option>Anniversary</option>
+          <option>Proposal</option>
+          <option>Business Dinner</option>
+          <option>None</option>
+        </select>
+        <div class="form-line"></div>
+      </div>
+      <div class="form-group reveal">
+        <label>Notes & Dietary Requirements</label>
+        <textarea placeholder="Allergies, preferences, or special requests..."></textarea>
+        <div class="form-line"></div>
+      </div>
+      <button type="submit" class="btn-submit reveal">Confirm Reservation</button>
+    </form>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">OBSIDIAN</div>
+  <div class="footer-info">
+    <div class="footer-col">
+      <strong>Address</strong>
+      <p>12 Rue de la Paix<br>75001 Paris, France</p>
+    </div>
+    <div class="footer-col">
+      <strong>Hours</strong>
+      <p>Tuesday – Saturday<br>19:00 – 23:30</p>
+    </div>
+    <div class="footer-col">
+      <strong>Reservations</strong>
+      <p>+33 1 42 00 00 00<br>table@obsidianparis.com</p>
+    </div>
+  </div>
+  <div class="footer-social">
+    <a href="#">Instagram</a>
+    <a href="#">Facebook</a>
+    <a href="#">TripAdvisor</a>
+    <a href="#">The World's 50 Best</a>
+  </div>
+  <div class="gold-rule" style="width:40px; margin:0 auto 24px;"></div>
+  <p class="footer-copy">© 2024 OBSIDIAN Restaurant, Paris. All rights reserved.</p>
+</footer>
+
+<script>
+// === CURSOR ===
+const dot = document.getElementById('cursor-dot');
+const ring = document.getElementById('cursor-ring');
+let rx = 0, ry = 0, mx = 0, my = 0;
+document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; dot.style.left = mx+'px'; dot.style.top = my+'px'; });
+function animRing() { rx += (mx-rx)*0.12; ry += (my-ry)*0.12; ring.style.left = rx+'px'; ring.style.top = ry+'px'; requestAnimationFrame(animRing); }
+animRing();
+
+// === PRELOADER ===
+setTimeout(() => document.getElementById('preloader').classList.add('done'), 2800);
+
+// === NAV ===
+window.addEventListener('scroll', () => {
+  document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 80);
+});
+document.getElementById('hamburger').addEventListener('click', () => document.getElementById('mobile-nav').classList.add('open'));
+document.getElementById('close-mobile').addEventListener('click', () => document.getElementById('mobile-nav').classList.remove('open'));
+document.querySelectorAll('#mobile-nav a').forEach(a => a.addEventListener('click', () => document.getElementById('mobile-nav').classList.remove('open')));
+
+// === THREE.JS HERO ===
+(function() {
+  const canvas = document.getElementById('three-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setClearColor(0x030303, 1);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 1000);
+  camera.position.z = 5;
+
+  // Lights
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.2);
+  scene.add(ambientLight);
+  const goldLight = new THREE.PointLight(0xC9A84C, 2, 12);
+  goldLight.position.set(3, 3, 2);
+  scene.add(goldLight);
+  const crimsonLight = new THREE.PointLight(0x6B1A1A, 1.5, 10);
+  crimsonLight.position.set(-3, -2, 1);
+  scene.add(crimsonLight);
+
+  // Crystals
+  const crystalGroup = new THREE.Group();
+  const crystalMat = new THREE.MeshStandardMaterial({ color: 0xC9A84C, wireframe: true, transparent: true, opacity: 0.4 });
+  const positions = [[-2,0.5,-1],[2,-0.5,-1],[0,1.5,-2],[-1,-1,-0.5],[1.5,1,-1.5]];
+  const scales = [0.6, 0.4, 0.8, 0.35, 0.55];
+  positions.forEach((pos, i) => {
+    const geo = i % 2 === 0 ? new THREE.IcosahedronGeometry(1, 0) : new THREE.OctahedronGeometry(1, 0);
+    const mesh = new THREE.Mesh(geo, crystalMat.clone());
+    mesh.position.set(...pos);
+    mesh.scale.setScalar(scales[i]);
+    crystalGroup.add(mesh);
+  });
+  scene.add(crystalGroup);
+
+  // Particles
+  const pCount = 300;
+  const pGeo = new THREE.BufferGeometry();
+  const pPos = new Float32Array(pCount * 3);
+  for (let i = 0; i < pCount * 3; i++) pPos[i] = (Math.random() - 0.5) * 14;
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  const pMat = new THREE.PointsMaterial({ color: 0xC9A84C, size: 0.025, transparent: true, opacity: 0.7 });
+  const particles = new THREE.Points(pGeo, pMat);
+  scene.add(particles);
+
+  // Mouse parallax
+  let targetX = 0, targetY = 0;
+  document.addEventListener('mousemove', e => {
+    targetX = (e.clientX / window.innerWidth - 0.5) * 0.5;
+    targetY = (e.clientY / window.innerHeight - 0.5) * 0.5;
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  let t = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    t += 0.005;
+    crystalGroup.rotation.y += 0.003;
+    crystalGroup.rotation.x += 0.001;
+    particles.rotation.y += 0.001;
+    crystalGroup.children.forEach((m, i) => {
+      m.rotation.x += 0.005 + i * 0.002;
+      m.rotation.z += 0.003 + i * 0.001;
+    });
+    camera.position.x += (targetX - camera.position.x) * 0.05;
+    camera.position.y += (-targetY - camera.position.y) * 0.05;
+    goldLight.position.x = Math.sin(t) * 4;
+    goldLight.position.y = Math.cos(t * 0.7) * 3;
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+
+// === SCROLL REVEAL ===
+const revealObs = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); revealObs.unobserve(e.target); } });
+}, { threshold: 0.15 });
+document.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
+
+// === COUNTER ANIMATION ===
+function animateCounter(el, target) {
+  let start = 0;
+  const duration = 1800;
+  const step = timestamp => {
+    if (!start) start = timestamp;
+    const progress = Math.min((timestamp - start) / duration, 1);
+    el.textContent = Math.floor(progress * target);
+    if (progress < 1) requestAnimationFrame(step);
+    else el.textContent = target;
+  };
+  requestAnimationFrame(step);
+}
+const counterObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      animateCounter(e.target, parseInt(e.target.dataset.target));
+      counterObs.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.5 });
+document.querySelectorAll('.stat-num').forEach(el => counterObs.observe(el));
+
+// === CHEF PANELS ===
+let chefIndex = 0;
+const chefPanels = document.getElementById('chef-panels');
+const dots = document.querySelectorAll('.chef-dot');
+function updateChef() {
+  chefPanels.style.transform = `translateX(-${chefIndex * 25}%)`;
+  dots.forEach((d, i) => d.classList.toggle('active', i === chefIndex));
+}
+document.getElementById('chef-prev').addEventListener('click', () => { chefIndex = (chefIndex - 1 + 4) % 4; updateChef(); });
+document.getElementById('chef-next').addEventListener('click', () => { chefIndex = (chefIndex + 1) % 4; updateChef(); });
+
+// === 3D CAROUSEL ===
+let carAngle = 0;
+const cards = document.querySelectorAll('.c-card');
+const total = cards.length;
+function positionCarousel() {
+  const angle = 360 / total;
+  const radius = 320;
+  cards.forEach((c, i) => {
+    const a = (i * angle + carAngle) * Math.PI / 180;
+    const x = Math.sin(a) * radius;
+    const z = Math.cos(a) * radius;
+    const scale = (z + radius) / (2 * radius);
+    const scaleFinal = 0.6 + scale * 0.55;
+    c.style.transform = `translateX(calc(-50% + ${x}px)) translateY(-50%) translateZ(${z}px) scale(${scaleFinal})`;
+    c.style.opacity = 0.4 + scale * 0.7;
+    c.style.zIndex = Math.round(z + radius);
+    c.style.boxShadow = scale > 0.85 ? '0 0 40px rgba(201,168,76,0.2)' : 'none';
+    c.style.borderColor = scale > 0.85 ? 'rgba(201,168,76,0.6)' : 'rgba(201,168,76,0.2)';
+  });
+}
+positionCarousel();
+document.getElementById('car-prev').addEventListener('click', () => { carAngle -= 72; positionCarousel(); });
+document.getElementById('car-next').addEventListener('click', () => { carAngle += 72; positionCarousel(); });
+setInterval(() => { carAngle += 0.2; positionCarousel(); }, 50);
+
+// === WINE BOTTLE FILL ===
+const bottleObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const fill = document.getElementById('bottle-fill-rect');
+      fill.setAttribute('height', '180');
+      fill.setAttribute('y', '82');
+      bottleObs.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.5 });
+bottleObs.observe(document.getElementById('bottle-svg'));
+
+// === FORM ===
+document.getElementById('res-form').addEventListener('submit', function(e) {
+  e.preventDefault();
+  document.getElementById('confirm-overlay').classList.add('show');
+});
+</script>
+</body>
+</html>
